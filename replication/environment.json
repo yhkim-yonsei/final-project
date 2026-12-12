@@ -1,0 +1,11 @@
+{
+  "python": "3.12.16",
+  "implementation": "CPython",
+  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "architecture": "x86_64",
+  "clock": "clock_gettime(CLOCK_MONOTONIC)",
+  "repeats": 5,
+  "order_seed": 2026,
+  "quick": false,
+  "cpu": "AMD EPYC 7763 64-Core Processor"
+}

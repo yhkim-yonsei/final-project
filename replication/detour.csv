@@ -1,0 +1,4 @@
+category,maps,bfs_faster_dij,equal_exp_bfs_dij,astar_faster_bfs,astar_less_exp,astar_less_mem,astar_fewer_but_slower,median_bfs_div_astar_time,median_dij_div_bfs_time,median_astar_exp_reduction,median_astar_mem_reduction
+direct,122,122,122,122,122,122,0,7.235243328594587,1.5372937174519865,0.9318183289159863,0.7750826490201429
+detour,11,11,11,8,11,8,3,2.937933850786248,1.4939466183716024,0.8469382591093118,0.5831025150145053
+unreachable,27,25,27,1,0,13,0,0.690331204515075,1.2436470044663483,0.0,-0.060518731988472574
