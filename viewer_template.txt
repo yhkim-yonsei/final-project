@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>격자 지도 최단 경로 비교</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f6;color:#142d44;font:16px Arial,"Noto Sans CJK KR","Malgun Gothic",sans-serif}
+main{max-width:1170px;margin:auto;padding:22px 28px 25px}header,.left, .right,.options,.status,.legends,.top, .stats{display:flex;align-items:center;gap:16px}
+header,.status,.top,.options{justify-content:space-between}h1{font-size:26px;letter-spacing:-1px;margin:0}
+header b{font-size:15px;letter-spacing:1px;color:#117a76}
+select,button{font:inherit;font-weight:600;background:white;color:#142d44;border:1px solid #bfd1db;border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover{background:#deedf2}label{font-size:15px;color:#40596c;font-weight:500}label select{margin-left:6px}
+.options{margin:16px 0 12px}.status{background:#122c45;border-radius:8px;color:white;padding:12px 18px;font-size:16px}
+.status strong{color:#76ecda;font-size:18px}.legends{gap:18px;font-size:15px}.legends i{display:inline-block;width:13px;height:13px;vertical-align:-1px;border-radius:2px;margin-right:5px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+article{padding:15px 17px;background:white;border:1px solid #d5e2e8;border-radius:8px;min-width:0}
+h2{font-size:22px;margin:0;letter-spacing:-.4px}.top b{font-size:19px;color:#036f69}
+canvas{width:100%;aspect-ratio:1;display:block;margin:12px auto;border:1px solid #c4d4df;image-rendering:pixelated}
+.stats{justify-content:space-between;gap:0;color:#456078;font-size:14px}.stats span{display:block;text-align:right}.stats strong{display:block;color:#142d44;font-size:18px;margin-top:3px}
+footer{display:flex;justify-content:space-between;align-items:center;padding:12px 0 0;color:#3e586e;font-size:15px}
+footer label{cursor:pointer}input{accent-color:#087d76;vertical-align:middle;width:16px;height:16px}
+@media(max-width:900px){main{padding:14px}.options,.status,header,footer,.left,.legends{flex-wrap:wrap;gap:9px}.grid{grid-template-columns:1fr}canvas{max-width:440px}h1{font-size:22px}footer{display:block}footer label{display:block}}
+</style>
+<main>
+<header><h1>격자 지도에서 최단 경로 찾기</h1><b id="index"></b></header>
+<div class="options">
+<div class="left"><label>격자 크기<select id="n"></select></label>
+<label>벽 확률<select id="p"></select></label><label>시드<select id="seed"></select></label></div>
+<div class="right"><button id="prev">이전 지도</button><button id="next">다음 지도</button></div></div>
+<div class="status"><strong id="state"></strong>
+<div class="legends"><span><i style="background:#465970"></i>벽</span><span><i style="background:#f3f7fa"></i>미확장</span><span><i style="background:#93cbee"></i>확장</span><span><i style="background:#ffad32"></i>최단 경로</span><span><i style="background:#008574"></i>출발</span><span><i style="background:#d44354"></i>도착</span></div></div>
+<div class="grid"></div>
+<footer><span id="detail"></span><label><input id="path" type="checkbox" checked> 최단 경로 표시</label><label><input id="fifo" type="checkbox"> A* 동점 시 FIFO 적용</label></footer>
+</main>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US');
+const panel=document.querySelector('.grid');
+const names=['BFS','다익스트라','A*'];
+const selectors=['n','p','seed'];
+let pos=data.findIndex(x=>x.n===30&&x.p===20&&x.seed===0);
+if(pos<0)pos=0;
+function selectOptions(){
+ let rows=data;
+ for(const key of selectors){
+   const select=el(key);
+   const values=[...new Set(rows.map(o=>o[key]))];
+   const old=Number(select.value);
+   select.replaceChildren(...values.map(v=>new Option(key==='n'?v+' × '+v:key==='p'?v+'%':v,v)));
+   select.value=values.includes(old)?old:values[0];
+   rows=rows.filter(o=>o[key]===Number(select.value));
+ }
+ pos=data.indexOf(rows[0]);render();
+}
+function draw(canvas,raw,n,i,showPath) {
+ const c=canvas.getContext('2d'),w=n<=30?24:n<=60?12:n<=120?6:3;
+ canvas.width=canvas.height=n*w;
+ c.fillStyle='#fff';c.fillRect(0,0,n*w,n*w);
+ for(let k=0;k<n*n;k++){
+   const bits=raw.charCodeAt(k);
+   const x=(k%n)*w,y=Math.floor(k/n)*w;
+   c.fillStyle=bits&1?'#465970':(i<3&&showPath&&(bits&(32<<i)))?'#ffad32':bits&(2<<i)?'#93cbee':'#f3f7fa';
+   const gap=n<=60?1:0;
+   c.fillRect(x,y,w-gap,w-gap);
+ }
+ for(let start of [true,false]){
+   const width=Math.max(w,12),q=start?0:n*w-width;
+   c.fillStyle=start?'#008574':'#d44354';c.fillRect(q,q,width,width);
+   if(n<=30){c.fillStyle='white';c.font='bold 18px Arial';c.textAlign='center';c.fillText(start?'S':'G',q+w/2,q+18)}
+ }
+}
+function render(){
+ const item=data[pos],{n,p,seed,d,blocked,cells,metrics}=item;
+ const fifo=el('fifo').checked,raw=atob(cells);
+ el('index').textContent='MAP  '+String(pos+1).padStart(3,'0')+' / '+data.length;
+ el('state').textContent=d<0?'도착 불가  ·  세 알고리즘 일치':'최단 거리  '+d+'칸  ·  세 알고리즘 일치';
+ panel.replaceChildren();
+ names.forEach((method,index)=>{
+   const i=index===2&&fifo?3:index;
+   const [count,ms,mem]=metrics[i];
+   const box=document.createElement('article');
+   box.innerHTML='<div class="top"><h2>'+method+(i===3?' (FIFO)':'')+'</h2><b>'+fmt(count)+'칸 확장</b></div><canvas></canvas>'+
+    '<div class="stats"><span>실행 시간 중앙값<strong>'+(ms===null?'미측정':ms.toFixed(ms<.01?5:3)+' ms')+'</strong></span><span>최대 추적 메모리<strong>'+(mem===null?'미측정':mem.toFixed(1)+' KiB')+'</strong></span></div>';
+   draw(box.querySelector('canvas'),raw,n,i,el('path').checked);
+   panel.appendChild(box);
+ });
+ el('detail').textContent=fifo?'FIFO 추가 실험은 확장 영역만 표시합니다.':'벽 '+fmt(blocked)+'칸  ·  A* 동점 처리에 따른 확장 수  '+fmt(metrics[2][0])+'칸 (h 우선) / '+fmt(metrics[3][0])+'칸 (FIFO)';
+}
+function move(step){
+ pos=(pos+step+data.length)%data.length;
+ const row=data[pos];
+ for(const k of selectors){el(k).replaceChildren(new Option(row[k],row[k]))}
+ selectOptions();
+}
+selectors.forEach(k=>el(k).onchange=selectOptions);
+el('prev').onclick=()=>move(-1);el('next').onclick=()=>move(1);
+el('fifo').onchange=el('path').onchange=render;
+move(0);
+</script></html>
